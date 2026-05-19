@@ -1,2 +1,2 @@
 # null-rod
-It *does* nothing.
+It does nothing.
