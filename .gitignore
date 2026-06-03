@@ -1,0 +1,14 @@
+# Local state — never commit auth tokens or session data
+*.auth.json
+auth.json
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Editor and tool artifacts
+*.swp
+*.swo
+*~
+.antigravitycli/
+
