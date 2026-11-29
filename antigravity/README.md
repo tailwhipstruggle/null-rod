@@ -14,7 +14,7 @@ This will:
 1. Create a Podman named volume called `antigravity-vol`.
 2. Launch an ephemeral container that downloads the `agy` binary into the volume.
 3. Drop you into a shell where you run `agy` and complete the login flow.
-4. Your authentication state is saved into the volume and persists forever.
+4. Your authentication state is saved into the volume and persists when dev containers are rebuilt.
 
 ## Attaching to a Project
 

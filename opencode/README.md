@@ -14,7 +14,7 @@ This will:
 1. Create a Podman named volume called `opencode-vol`.
 2. Launch an ephemeral container that downloads the OpenCode binary into the volume.
 3. Drop you into a shell where you run `opencode` and complete any setup/auth.
-4. Your state is saved into the volume and persists forever.
+4. Your state is saved into the volume and persists when dev containers are rebuilt.
 
 ## Attaching to a Project
 

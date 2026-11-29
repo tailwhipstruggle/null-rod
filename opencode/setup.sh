@@ -22,13 +22,15 @@ echo "  - Run 'opencode' and complete any setup."
 echo "  - Type 'exit' when done."
 echo ""
 
-podman run --rm -it --network=host \
+podman run --rm -it --network=host --userns=keep-id:uid=0,gid=0 \
     -v "${VOLUME_NAME}:/vol" \
     "$IMAGE" \
     bash -c '
-        set -e
+        set -eo pipefail
+        umask 077
         echo "Installing OpenCode..."
         mkdir -p /vol/bin /vol/.local/share/opencode
+        chmod go-rwx /vol/.local/share/opencode
 
         if ! command -v curl &>/dev/null; then
             apt-get update -qq && apt-get install -y -qq curl
@@ -65,10 +67,6 @@ podman run --rm -it --network=host \
         echo "============================================"
         echo ""
         bash
-
-        echo ""
-        echo "Ensuring volume permissions are set correctly for other users..."
-        chmod -R 777 /vol/.local || true
     '
 
 # ── 3. Host terminal + credential linking ──
@@ -83,7 +81,7 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
     # Symlink credentials on host (opencode stores config in .local/share/opencode)
     echo "Linking credentials to $HOME/.local/share/opencode..."
     mkdir -p "$HOME/.local/share"
-    ln -sfn "$MOUNTPOINT/.local/share/opencode" "$HOME/.local/share/opencode"
+    link_path "$MOUNTPOINT/.local/share/opencode" "$HOME/.local/share/opencode"
 
     # Inject PATH into shell RC
     if detect_shell_rc; then
@@ -103,20 +101,17 @@ CONFIG_FILE="$REPO_ROOT/.antigravitycli/config.env"
 # Tool-specific host symlink functions for opencode
 host_link_skills() {
     mkdir -p "$HOME/.config/opencode"
-    ln -sfn "$1" "$HOME/.config/opencode/skills"
-    echo "[OK] Linked skills directory on host to ~/.config/opencode/skills"
+    link_path "$1" "$HOME/.config/opencode/skills"
 }
 
 host_link_agents() {
     mkdir -p "$HOME/.config/opencode"
-    ln -sfn "$1" "$HOME/.config/opencode/agents"
-    echo "[OK] Linked agents directory on host to ~/.config/opencode/agents"
+    link_path "$1" "$HOME/.config/opencode/agents"
 }
 
 host_link_prompts() {
     mkdir -p "$HOME/.config/opencode"
-    ln -sfn "$1" "$HOME/.config/opencode/prompts"
-    echo "[OK] Linked prompts directory on host to ~/.config/opencode/prompts"
+    link_path "$1" "$HOME/.config/opencode/prompts"
 }
 
 echo ""

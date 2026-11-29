@@ -80,12 +80,26 @@ inject_path_block() {
 
     # Append new block
     if [ "$is_fish" = true ]; then
-        printf '\n%s\nfish_add_path "%s"\n%s\n' \
+        printf '%s\nfish_add_path "%s"\n%s\n' \
             "$marker_start" "$mountpoint/bin" "$marker_end" >> "$shell_rc"
     else
-        printf '\n%s\nexport PATH="%s/bin:$PATH"\n%s\n' \
+        printf '%s\nexport PATH="%s/bin:$PATH"\n%s\n' \
             "$marker_start" "$mountpoint" "$marker_end" >> "$shell_rc"
     fi
+}
+
+# ── Symlink Helper ──
+
+link_path() {
+    local source="$1"
+    local destination="$2"
+
+    if [[ -e "$destination" && ! -L "$destination" ]]; then
+        printf '[WARN] Keeping existing path: %s\n' "$destination" >&2
+        return 0
+    fi
+
+    ln -sfnT -- "$source" "$destination"
 }
 
 # ── Config File Helper ──
@@ -101,7 +115,7 @@ write_config_entry() {
     local tmp
     tmp="$(mktemp)"
     grep -v "^export ${key}=" "$file" > "$tmp" || true
-    printf 'export %s="%s"\n' "$key" "$val" >> "$tmp"
+    printf 'export %s=%q\n' "$key" "$val" >> "$tmp"
     mv "$tmp" "$file"
 }
 
@@ -159,11 +173,11 @@ configure_custom_dirs() {
     fi
     shared_prompt="${shared_prompt}, leave empty to configure individually): "
 
-    read -p "$shared_prompt" input_shared
+    IFS= read -r -p "$shared_prompt" input_shared
 
     if [ -n "$input_shared" ]; then
         local host_shared="${input_shared/#\~/$HOME}"
-        read -p "Enter container path to this shared directory (e.g. /workspace/shared, leave empty if same): " input_shared_container
+        IFS= read -r -p "Enter container path to this shared directory (e.g. /workspace/shared, leave empty if same): " input_shared_container
         local container_shared="${input_shared_container:-$host_shared}"
 
         write_config_entry "NULL_ROD_SHARED_DIR_HOST" "$host_shared" "$CONFIG_FILE"
@@ -176,20 +190,20 @@ configure_custom_dirs() {
         fi
     else
         # ── Skills ──
-        read -p "Enter host path to skills directory (leave empty to skip): " input_skills
+        IFS= read -r -p "Enter host path to skills directory (leave empty to skip): " input_skills
         if [ -n "$input_skills" ]; then
             HOST_SKILLS="${input_skills/#\~/$HOME}"
-            read -p "Enter container path to skills directory (leave empty if same): " input_skills_container
+            IFS= read -r -p "Enter container path to skills directory (leave empty if same): " input_skills_container
             local container_skills="${input_skills_container:-$HOST_SKILLS}"
             write_config_entry "NULL_ROD_SKILLS_DIR_HOST" "$HOST_SKILLS" "$CONFIG_FILE"
             write_config_entry "NULL_ROD_SKILLS_DIR_CONTAINER" "$container_skills" "$CONFIG_FILE"
         fi
 
         # ── Agents ──
-        read -p "Enter host path to agents directory (leave empty to skip): " input_agents
+        IFS= read -r -p "Enter host path to agents directory (leave empty to skip): " input_agents
         if [ -n "$input_agents" ]; then
             HOST_AGENTS="${input_agents/#\~/$HOME}"
-            read -p "Enter container path to agents directory (leave empty if same): " input_agents_container
+            IFS= read -r -p "Enter container path to agents directory (leave empty if same): " input_agents_container
             local container_agents="${input_agents_container:-$HOST_AGENTS}"
             write_config_entry "NULL_ROD_AGENTS_DIR_HOST" "$HOST_AGENTS" "$CONFIG_FILE"
             write_config_entry "NULL_ROD_AGENTS_DIR_CONTAINER" "$container_agents" "$CONFIG_FILE"
@@ -197,10 +211,10 @@ configure_custom_dirs() {
 
         # ── Prompts (only if tool supports them) ──
         if declare -F host_link_prompts &>/dev/null; then
-            read -p "Enter host path to prompts directory (leave empty to skip): " input_prompts
+            IFS= read -r -p "Enter host path to prompts directory (leave empty to skip): " input_prompts
             if [ -n "$input_prompts" ]; then
                 HOST_PROMPTS="${input_prompts/#\~/$HOME}"
-                read -p "Enter container path to prompts directory (leave empty if same): " input_prompts_container
+                IFS= read -r -p "Enter container path to prompts directory (leave empty if same): " input_prompts_container
                 local container_prompts="${input_prompts_container:-$HOST_PROMPTS}"
                 write_config_entry "NULL_ROD_PROMPTS_DIR_HOST" "$HOST_PROMPTS" "$CONFIG_FILE"
                 write_config_entry "NULL_ROD_PROMPTS_DIR_CONTAINER" "$container_prompts" "$CONFIG_FILE"

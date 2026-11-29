@@ -10,8 +10,7 @@
     "--userns=keep-id"
   ],
   "containerEnv": {
-    "PATH": "/tool/antigravity/bin:/tool/opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-    "PROMPT_COMMAND": "if [ ! -f ~/.gemini/antigravity-cli/antigravity-oauth-token ] || [ ! -d ~/.local/share/opencode ]; then bash /workspace/.ai-config/scripts/setup-env.sh >/dev/null 2>&1; fi"
+    "PATH": "/tool/antigravity/bin:/tool/opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   },
   "postCreateCommand": "bash /workspace/.ai-config/scripts/setup-env.sh"
 }

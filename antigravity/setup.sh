@@ -22,13 +22,15 @@ echo "  - Run 'agy' and complete the login flow."
 echo "  - Type 'exit' when done."
 echo ""
 
-podman run --rm -it --network=host \
+podman run --rm -it --network=host --userns=keep-id:uid=0,gid=0 \
     -v "${VOLUME_NAME}:/vol" \
     "$IMAGE" \
     bash -c '
-        set -e
+        set -eo pipefail
+        umask 077
         echo "Installing Antigravity CLI into /vol/bin..."
         mkdir -p /vol/bin /vol/.gemini
+        chmod go-rwx /vol/.gemini
 
         if command -v curl &>/dev/null; then
             curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir /vol/bin
@@ -38,7 +40,7 @@ podman run --rm -it --network=host \
         fi
 
         export PATH="/vol/bin:$PATH"
-        ln -sfn /vol/.gemini "$HOME/.gemini"
+        ln -sT /vol/.gemini "$HOME/.gemini"
 
         echo ""
         echo "============================================"
@@ -48,10 +50,6 @@ podman run --rm -it --network=host \
         echo "============================================"
         echo ""
         bash
-
-        echo ""
-        echo "Ensuring volume permissions are set correctly for other users..."
-        chmod -R 777 /vol/.gemini || true
     '
 
 # ── 3. Host terminal + credential linking ──
@@ -69,8 +67,8 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
     if [ -d "$MOUNTPOINT/.gemini" ]; then
         for item in "$MOUNTPOINT"/.gemini/* "$MOUNTPOINT"/.gemini/.*; do
             base="$(basename "$item")"
-            if [ "$base" != "." ] && [ "$base" != ".." ]; then
-                ln -sfn "$item" "$HOME/.gemini/$base"
+            if [[ ( -e "$item" || -L "$item" ) && "$base" != "." && "$base" != ".." ]]; then
+                link_path "$item" "$HOME/.gemini/$base"
             fi
         done
     fi
@@ -93,18 +91,16 @@ CONFIG_FILE="$REPO_ROOT/.antigravitycli/config.env"
 # Tool-specific host symlink functions for antigravity
 host_link_skills() {
     mkdir -p "$HOME/.gemini/antigravity" "$HOME/.gemini/antigravity-cli"
-    ln -sfn "$1" "$HOME/.gemini/skills"
-    ln -sfn "$1" "$HOME/.gemini/antigravity/skills"
-    ln -sfn "$1" "$HOME/.gemini/antigravity-cli/skills"
-    echo "[OK] Linked skills directory on host to ~/.gemini/skills"
+    link_path "$1" "$HOME/.gemini/skills"
+    link_path "$1" "$HOME/.gemini/antigravity/skills"
+    link_path "$1" "$HOME/.gemini/antigravity-cli/skills"
 }
 
 host_link_agents() {
     mkdir -p "$HOME/.gemini/antigravity" "$HOME/.gemini/antigravity-cli"
-    ln -sfn "$1" "$HOME/.gemini/agents"
-    ln -sfn "$1" "$HOME/.gemini/antigravity/agents"
-    ln -sfn "$1" "$HOME/.gemini/antigravity-cli/agents"
-    echo "[OK] Linked agents directory on host to ~/.gemini/agents"
+    link_path "$1" "$HOME/.gemini/agents"
+    link_path "$1" "$HOME/.gemini/antigravity/agents"
+    link_path "$1" "$HOME/.gemini/antigravity-cli/agents"
 }
 
 echo ""

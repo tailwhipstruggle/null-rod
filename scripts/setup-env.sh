@@ -3,12 +3,14 @@
 #
 # This script is run as a postCreateCommand inside any DevContainer.
 # It detects mounted tool volumes at /tool/*, injects their binaries
-# into the PATH, copies auth credentials safely, and links shared
+# into the PATH, links credential directories, and links shared
 # knowledge from the null-rod config mount.
 #
 # Safe to run multiple times — uses managed blocks in .bashrc.
 
 set -e
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 MARKER_START="# >>> null-rod <<<"
 MARKER_END="# <<< null-rod <<<"
@@ -35,6 +37,14 @@ if [ -f "$CONFIG_FILE" ]; then
 fi
 
 while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -s|--shared-dir|--skills-dir|--agents-dir|--prompts-dir)
+            if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then
+                printf '[ERROR] %s requires a directory path.\n' "$1" >&2
+                exit 1
+            fi
+            ;;
+    esac
     case "$1" in
         -s|--shared-dir)
             SHARED_DIR="$2"
@@ -83,6 +93,7 @@ path_entries=()
 
 if [ -d "$TOOL_ROOT" ]; then
     for tool_dir in "$TOOL_ROOT"/*/; do
+        [ -d "$tool_dir" ] || continue
         tool_name="$(basename "$tool_dir")"
 
         # Add bin/ to PATH if it exists
@@ -94,17 +105,13 @@ if [ -d "$TOOL_ROOT" ]; then
         # ── Credential handling: Symlink to persistent volume mounts ──
         # Antigravity: .gemini directory
         if [ -d "${tool_dir}.gemini" ]; then
-            rm -rf "$HOME/.gemini"
-            ln -sfn "${tool_dir}.gemini" "$HOME/.gemini"
-            echo "     Symlinked .gemini credentials for $tool_name"
+            link_path "${tool_dir}.gemini" "$HOME/.gemini"
         fi
 
         # OpenCode: .local/share/opencode directory
         if [ -d "${tool_dir}.local/share/opencode" ]; then
             mkdir -p "$HOME/.local/share"
-            rm -rf "$HOME/.local/share/opencode"
-            ln -sfn "${tool_dir}.local/share/opencode" "$HOME/.local/share/opencode"
-            echo "     Symlinked opencode credentials for $tool_name"
+            link_path "${tool_dir}.local/share/opencode" "$HOME/.local/share/opencode"
         fi
     done
 else
@@ -115,7 +122,7 @@ fi
 # Link shared directory if configured and exists
 if [ -n "$SHARED_DIR" ] && [ -d "$SHARED_DIR" ]; then
     mkdir -p "$HOME/.ai"
-    ln -sfn "$SHARED_DIR" "$HOME/.ai/shared"
+    link_path "$SHARED_DIR" "$HOME/.ai/shared"
     echo "[OK] Linked shared knowledge directory to ~/.ai/shared"
 fi
 
@@ -123,13 +130,13 @@ fi
 if [ -n "$SKILLS_DIR" ] && [ -d "$SKILLS_DIR" ]; then
     # Antigravity (agy) skills
     mkdir -p "$HOME/.gemini/antigravity" "$HOME/.gemini/antigravity-cli"
-    ln -sfn "$SKILLS_DIR" "$HOME/.gemini/skills"
-    ln -sfn "$SKILLS_DIR" "$HOME/.gemini/antigravity/skills"
-    ln -sfn "$SKILLS_DIR" "$HOME/.gemini/antigravity-cli/skills"
+    link_path "$SKILLS_DIR" "$HOME/.gemini/skills"
+    link_path "$SKILLS_DIR" "$HOME/.gemini/antigravity/skills"
+    link_path "$SKILLS_DIR" "$HOME/.gemini/antigravity-cli/skills"
 
     # OpenCode skills
     mkdir -p "$HOME/.config/opencode"
-    ln -sfn "$SKILLS_DIR" "$HOME/.config/opencode/skills"
+    link_path "$SKILLS_DIR" "$HOME/.config/opencode/skills"
     echo "[OK] Linked custom skills from $SKILLS_DIR"
 fi
 
@@ -137,13 +144,13 @@ fi
 if [ -n "$AGENTS_DIR" ] && [ -d "$AGENTS_DIR" ]; then
     # Antigravity (agy) agents
     mkdir -p "$HOME/.gemini/antigravity" "$HOME/.gemini/antigravity-cli"
-    ln -sfn "$AGENTS_DIR" "$HOME/.gemini/agents"
-    ln -sfn "$AGENTS_DIR" "$HOME/.gemini/antigravity/agents"
-    ln -sfn "$AGENTS_DIR" "$HOME/.gemini/antigravity-cli/agents"
+    link_path "$AGENTS_DIR" "$HOME/.gemini/agents"
+    link_path "$AGENTS_DIR" "$HOME/.gemini/antigravity/agents"
+    link_path "$AGENTS_DIR" "$HOME/.gemini/antigravity-cli/agents"
 
     # OpenCode agents
     mkdir -p "$HOME/.config/opencode"
-    ln -sfn "$AGENTS_DIR" "$HOME/.config/opencode/agents"
+    link_path "$AGENTS_DIR" "$HOME/.config/opencode/agents"
     echo "[OK] Linked custom agents from $AGENTS_DIR"
 fi
 
@@ -151,7 +158,7 @@ fi
 if [ -n "$PROMPTS_DIR" ] && [ -d "$PROMPTS_DIR" ]; then
     # OpenCode prompts
     mkdir -p "$HOME/.config/opencode"
-    ln -sfn "$PROMPTS_DIR" "$HOME/.config/opencode/prompts"
+    link_path "$PROMPTS_DIR" "$HOME/.config/opencode/prompts"
     echo "[OK] Linked custom prompts from $PROMPTS_DIR"
 fi
 

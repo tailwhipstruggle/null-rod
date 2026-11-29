@@ -2,6 +2,8 @@
 
 It *does* nothing.
 
+This project is archived. The setup instructions are retained for reference.
+
 ## Problem Statement
 
 Learning to use different AI harnesses can waste a lot of a dev's time. I've made several iterations of a toolset similar to this myself, and searching on GitHub reveals tons of similar projects. I wanted a way to collect skills in one place, put AI harnesses in containers, and to ensure they plug in seamlessly to the containers I already work with. The "best harness" TUI/CLI and "best value" subscription (and "best" plugins) seems to change every couple of weeks, and if I want to spend less time iterating on tools to translate my AI knowledge from one place to another and more time actually experimenting with them, the better solution is to *do* nothing.
@@ -9,14 +11,14 @@ Learning to use different AI harnesses can waste a lot of a dev's time. I've mad
 ## Quick Start (Fresh Machine)
 
 ### Prerequisites
-- [Podman](https://podman.io/)
+- Rootless [Podman](https://podman.io/) on Linux
 - IDE w/ DevContainers support
 - Git
 
 ### 1. Clone this repo
 
 ```bash
-git clone https://github.com/YOUR_USER/null-rod.git ~/Documents/Projects/null-rod
+git clone https://github.com/tailwhipstruggle/null-rod.git ~/Documents/Projects/null-rod
 cd ~/Documents/Projects/null-rod
 ```
 
@@ -32,7 +34,7 @@ bash antigravity/setup.sh
 bash opencode/setup.sh
 ```
 
-After this, the volumes (`antigravity-vol`, `opencode-vol`) store your config, with symlinks to the repo's skills and agents.
+The volumes (`antigravity-vol`, `opencode-vol`) store the tool binaries and authentication state.
 
 ### 3. Attach to any project
 
@@ -51,8 +53,7 @@ Clone any project, then add the tool volumes to its `devcontainer.json`:
     "--userns=keep-id"
   ],
   "containerEnv": {
-    "PATH": "/tool/antigravity/bin:/tool/opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-    "PROMPT_COMMAND": "if [ ! -f ~/.gemini/antigravity-cli/antigravity-oauth-token ] || [ ! -d ~/.local/share/opencode ]; then bash /workspace/.ai-config/scripts/setup-env.sh >/dev/null 2>&1; fi"
+    "PATH": "/tool/antigravity/bin:/tool/opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   },
   "postCreateCommand": "bash /workspace/.ai-config/scripts/setup-env.sh"
 }
@@ -68,7 +69,7 @@ See [devcontainer-template.json](devcontainer-template.json) for a copy-paste re
 
 **Binaries** are on PATH via `containerEnv` — this is applied directly at the container level by the engine, ensuring tools work instantly in all terminals.
 
-**Credentials** are copied into the container by `setup-env.sh` when `postCreateCommand` fires. If that hook doesn't fire, you can run it manually once:
+**Credentials** are linked from the volumes into the container's home directory by `postCreateCommand`. If the destination already holds a regular file or directory, the script keeps it and prints a warning. To run the hook manually:
 ```bash
 bash /workspace/.ai-config/scripts/setup-env.sh
 ```
@@ -96,7 +97,7 @@ podman rm -f <container_name_or_id>
 ```
 
 ### Named Volume Persistence
-Your tool binaries and credentials live in persistent named volumes on the host. **Deleting, rebuilding, or creating new development containers (DevContainers) will NEVER destroy your tools or force you to re-authenticate**, as the volumes persist independently on the host and are simply remounted. (Note: Explicitly deleting the Podman named volumes themselves on the host will delete your tools and credentials, requiring you to run `setup.sh` again.)
+Your tool binaries and credentials live in persistent named volumes on the host. Rebuilding a dev container leaves its named volumes in place. Deleting a named volume removes the binaries and credentials stored in it. Tool credentials can also expire or be revoked.
 
 
 ### Accessing volumes directly on your host
@@ -201,10 +202,12 @@ Each tool gets its own subdirectory with a `setup.sh`, a `README.md`, and whatev
    ensure_volume "$VOLUME_NAME"
 
    # 2. Run an ephemeral container to install the CLI and collect auth
-   podman run --rm -it --network=host \
+   podman run --rm -it --network=host --userns=keep-id:uid=0,gid=0 \
        -v "${VOLUME_NAME}:/vol" \
        "$IMAGE" \
        bash -c '
+           set -eo pipefail
+           umask 077
            # Install the tool binary into /vol/bin
            # Symlink/write auth state into the volume
            # Drop the user into a shell for login, then exit
@@ -233,7 +236,7 @@ Each tool gets its own subdirectory with a `setup.sh`, a `README.md`, and whatev
 
 5. **Add the `/tool/<tool>/bin` path** to `containerEnv.PATH` in `devcontainer-template.json`.
 
-6. **Update `setup-env.sh`** if the tool stores credentials in a non-standard location (see the `.gemini` and `.local/share/opencode` credential handling blocks around lines 96–108).
+6. **Update `setup-env.sh`** if the tool stores credentials in a non-standard location (see the `.gemini` and `.local/share/opencode` credential handling block).
 
 ### Shared Library Reference
 
@@ -253,7 +256,7 @@ Each tool gets its own subdirectory with a `setup.sh`, a `README.md`, and whatev
 
 ## Disclaimer & Trademarks
 
-This project, `null-rod`, is an independent open-source utility designed to facilitate local development environments. It is not affiliated with, sponsored by, or endorsed by Google, the OpenCode team, Podman, or any other trademark owners or creators of the external programs referenced herein. 
+This project, `null-rod`, is an independent utility for local development environments, released under the [MIT License](LICENSE). It is not affiliated with, sponsored by, or endorsed by Google, the OpenCode team, Podman, or any other trademark owners or creators of the external programs referenced herein.
 
 All trademarks, service marks, product names, and company names mentioned in this project are the property of their respective owners. Their mention in this repository is solely for informational and compatibility purposes under nominative fair use.
 
